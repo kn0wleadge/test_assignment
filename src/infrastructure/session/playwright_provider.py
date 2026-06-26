@@ -69,18 +69,14 @@ class PlaywrightSessionProvider:
         self._prime_timeout_ms = prime_timeout_ms
 
     async def prime(self) -> BrowserSession:
-        try:
-            from playwright.async_api import async_playwright
-        except ImportError:
-            logger.warning("playwright not installed; running without a browser session")
-            return BrowserSession(cookie="")
-
         for attempt in range(1, self._attempts + 1):
             try:
                 session = await asyncio.wait_for(
-                    self._prime_with_browser(async_playwright),
-                    timeout=self._prime_timeout_ms / 1000,
+                    self._prime_with_browser(), timeout=self._prime_timeout_ms / 1000
                 )
+            except ImportError:  # optional [browser] extra not installed -> degrade
+                logger.warning("playwright not installed; running without a browser session")
+                return BrowserSession(cookie="")
             except Exception as exc:  # noqa: BLE001 — incl. TimeoutError; degrade
                 logger.warning("session priming attempt %d failed (%r)", attempt, exc)
                 continue
@@ -90,7 +86,12 @@ class PlaywrightSessionProvider:
         logger.warning("session priming gave up; continuing without cookies")
         return BrowserSession(cookie="")
 
-    async def _prime_with_browser(self, async_playwright) -> BrowserSession:
+    async def _prime_with_browser(self, async_playwright=None) -> BrowserSession:
+        # Import lives here (where it's used), so prime() needs no import gate and
+        # tests that stub this method never touch the optional dependency. The
+        # factory is injectable so the orchestration can be tested with a fake.
+        if async_playwright is None:
+            from playwright.async_api import async_playwright
         async with async_playwright() as pw:
             browser = await pw.chromium.launch(
                 headless=self._headless,

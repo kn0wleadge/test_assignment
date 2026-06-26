@@ -48,7 +48,7 @@ async def test_prime_degrades_when_browser_launch_fails(monkeypatch):
     # Force the browser path to raise; provider must return an empty session.
     provider = PlaywrightSessionProvider()
 
-    async def boom(_self, _factory):
+    async def boom(_self):
         raise RuntimeError("no chromium")
 
     monkeypatch.setattr(PlaywrightSessionProvider, "_prime_with_browser", boom)
@@ -70,7 +70,7 @@ async def test_prime_degrades_when_playwright_not_installed(monkeypatch):
 async def test_prime_retries_then_returns_first_session_with_cookie(monkeypatch):
     calls = {"n": 0}
 
-    async def fake(_self, _factory):
+    async def fake(_self):
         calls["n"] += 1
         if calls["n"] == 1:
             return BrowserSession(cookie="")  # first attempt: no anti-bot cookie
@@ -87,7 +87,7 @@ async def test_prime_retries_then_returns_first_session_with_cookie(monkeypatch)
 async def test_prime_times_out_on_hung_browser(monkeypatch):
     # A headed Chromium can hang outright; the watchdog must abandon the attempt
     # instead of blocking forever, then degrade to an empty session.
-    async def hang(_self, _factory):
+    async def hang(_self):
         await asyncio.sleep(30)  # far longer than the timeout below
         return BrowserSession(cookie="x_wbaas_token=never")
 
@@ -102,7 +102,7 @@ async def test_prime_times_out_on_hung_browser(monkeypatch):
 async def test_prime_gives_up_after_all_attempts(monkeypatch):
     calls = {"n": 0}
 
-    async def fake(_self, _factory):
+    async def fake(_self):
         calls["n"] += 1
         return BrowserSession(cookie="")
 
