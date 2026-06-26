@@ -11,6 +11,7 @@ dist/
 htmlcov/
 .env
 data/*.json
+data/*.txt
 !data/.gitkeep
 # Full pipeline run logs (large; generated artifacts)
 *.log

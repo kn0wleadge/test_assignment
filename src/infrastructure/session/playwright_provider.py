@@ -13,6 +13,7 @@ available (e.g. offline CI).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Iterable, Mapping
 
@@ -54,6 +55,7 @@ class PlaywrightSessionProvider:
         settle_ms: int = 12000,
         goto_timeout_ms: int = 45000,
         attempts: int = 2,
+        prime_timeout_ms: int = 120000,
     ) -> None:
         self._home_url = home_url
         self._search_url = search_url
@@ -61,6 +63,10 @@ class PlaywrightSessionProvider:
         self._settle_ms = settle_ms
         self._goto_timeout_ms = goto_timeout_ms
         self._attempts = attempts
+        # Hard watchdog around the whole browser attempt: a headed Chromium can
+        # hang outright (no GPU / xvfb), which Playwright's per-goto timeout won't
+        # catch. wait_for force-abandons the attempt so the loop can retry/degrade.
+        self._prime_timeout_ms = prime_timeout_ms
 
     async def prime(self) -> BrowserSession:
         try:
@@ -71,8 +77,11 @@ class PlaywrightSessionProvider:
 
         for attempt in range(1, self._attempts + 1):
             try:
-                session = await self._prime_with_browser(async_playwright)
-            except Exception as exc:  # noqa: BLE001 — best-effort; degrade to no session
+                session = await asyncio.wait_for(
+                    self._prime_with_browser(async_playwright),
+                    timeout=self._prime_timeout_ms / 1000,
+                )
+            except Exception as exc:  # noqa: BLE001 — incl. TimeoutError; degrade
                 logger.warning("session priming attempt %d failed (%r)", attempt, exc)
                 continue
             if session.cookie:
@@ -85,7 +94,14 @@ class PlaywrightSessionProvider:
         async with async_playwright() as pw:
             browser = await pw.chromium.launch(
                 headless=self._headless,
-                args=["--disable-blink-features=AutomationControlled"],
+                args=[
+                    "--disable-blink-features=AutomationControlled",
+                    # Required for Chromium running as root in a container (headed
+                    # under xvfb hangs without these); harmless on the host.
+                    "--no-sandbox",
+                    "--disable-dev-shm-usage",
+                    "--disable-gpu",
+                ],
             )
             try:
                 context = await browser.new_context(

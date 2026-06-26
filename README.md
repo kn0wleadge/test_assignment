@@ -135,8 +135,9 @@ MOCK_LLM=false MOCK_CRM=false python -m src.main
 ```bash
 docker compose up --build
 ```
-Поднимает FastAPI **mock-CRM** и запускает пайплайн в `DEMO_MODE`, при этом задачи
-создаются **реальным REST-запросом** к mock-CRM (`MOCK_CRM=false`). Выходные файлы — в `./data`.
+Поднимает FastAPI **mock-CRM** и запускает пайплайн в `DEMO_MODE`: сбор с реального WB через
+**Playwright-сессию** (Chromium в образе, headed под `xvfb`), LLM мокается, задачи создаются
+**реальным REST-запросом** к mock-CRM (`MOCK_CRM=false`). Выходные файлы — в `./data`.
 
 ## Тесты
 
@@ -185,11 +186,10 @@ pytest        # или: make test
   (AIMD, ~2с/запрос) ради устойчивости на одном IP — это минуты, а не секунды; при всплеске
   WB может надолго заблокировать IP. Сбор внутри ценового диапазона последовательный;
   price-бакеты независимы и могут быть распараллелены при наличии прокси-пула.
-- **Браузерный режим (`WB_USE_BROWSER_SESSION=true`)** требует extra `[browser]` и
-  `playwright install chromium`. В Docker нужны системные библиотеки Chromium
-  (`playwright install --with-deps chromium`) — поэтому в образе по умолчанию режим **выключен**
-  (CI и `docker compose up` работают на httpx-пути / mock-режимах без браузера). Имперсонизация
-  отстаёт от свежих версий Chrome (гонка вооружений); для потоковых 10k+ нужен `WB_PROXY`.
+- **Браузерный режим (`WB_USE_BROWSER_SESSION=true`)** требует extra `[browser]` +
+  `playwright install chromium` (всё уже в Docker-образе). Имперсонизация отстаёт от свежих
+  версий Chrome (гонка вооружений); из дата-центра WB может ответить `498` — для потоковых 10k+
+  надёжнее `WB_PROXY` / десктопный IP.
 - **Windows-консоль (cp1251)** может отображать кириллицу в логах кракозябрами —
   JSON-файлы при этом корректный UTF-8 (в Docker/Linux проблемы нет; задан `PYTHONUTF8=1`).
 - В качестве хранилища — JSON-файлы (без БД), запуск разовый (без планировщика) — вне MVP.

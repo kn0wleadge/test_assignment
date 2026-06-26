@@ -6,6 +6,7 @@ stands in and the polling/serialize/close logic is exercised offline. The pure
 helpers, the no-browser import-degradation and the retry loop are covered too.
 """
 
+import asyncio
 import sys
 
 from src.domain.models import BrowserSession
@@ -81,6 +82,21 @@ async def test_prime_retries_then_returns_first_session_with_cookie(monkeypatch)
 
     assert session.cookie == "x_wbaas_token=ok"
     assert calls["n"] == 2  # stopped as soon as a cookie was obtained
+
+
+async def test_prime_times_out_on_hung_browser(monkeypatch):
+    # A headed Chromium can hang outright; the watchdog must abandon the attempt
+    # instead of blocking forever, then degrade to an empty session.
+    async def hang(_self, _factory):
+        await asyncio.sleep(30)  # far longer than the timeout below
+        return BrowserSession(cookie="x_wbaas_token=never")
+
+    monkeypatch.setattr(PlaywrightSessionProvider, "_prime_with_browser", hang)
+    provider = PlaywrightSessionProvider(attempts=1, prime_timeout_ms=50)
+
+    session = await provider.prime()
+
+    assert session == BrowserSession(cookie="")  # timed out -> degraded, no hang
 
 
 async def test_prime_gives_up_after_all_attempts(monkeypatch):

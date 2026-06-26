@@ -11,8 +11,9 @@ services:
       timeout: 3s
       retries: 5
 
-  # The analytics pipeline. DEMO_MODE + MOCK_LLM keep the run cheap and offline;
-  # MOCK_CRM=false routes real REST calls to the mock-crm service above.
+  # The analytics pipeline. Collects from real Wildberries via the Playwright
+  # browser session (default in the image); LLM is mocked and CRM goes to the
+  # in-cluster mock-crm over real REST.
   app:
     build: .
     depends_on:
@@ -22,8 +23,11 @@ services:
       DEMO_MODE: "true"
       MOCK_LLM: "true"
       MOCK_CRM: "false"
+      CATEGORY_QUERY: "ноутбуки"
+      DEMO_TARGET: "50"
       BITRIX_WEBHOOK_URL: "http://mock-crm:8080/rest/1/test-token/"
       BITRIX_RESPONSIBLE_ID: "1"
-      DEMO_TARGET: "50"
+    # Chromium needs far more shared memory than Docker's 64MB default.
+    shm_size: "1gb"
     volumes:
       - ./data:/app/data
