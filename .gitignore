@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.env
+data/*.json
+!data/.gitkeep
+# Full pipeline run logs (large; generated artifacts)
+*.log
